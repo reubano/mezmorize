@@ -59,7 +59,7 @@ or [Flask-Caching v1.8.0](https://github.com/sh4nks/flask-caching) and the curre
 Python versions
 -----
 
-Starting with version 0.26.0, mezmorize dropped Python 2 support. The library is tested against Python 3.6, 3.7, 3.8, and PyPy 3.6.
+Starting with version 0.26.0, mezmorize dropped Python 2 support. The library is tested against Python 3.11, 3.12, 3.13, and PyPy 3.10.
 
 Environment Variables
 ---------------------
