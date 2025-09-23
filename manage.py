@@ -15,7 +15,7 @@ from os import environ
 
 import click
 
-BASEDIR = Path(__file__)
+BASEDIR = Path(__file__).parent
 # DEF_WHERE = ["app", "manage.py", "config.py"]
 
 

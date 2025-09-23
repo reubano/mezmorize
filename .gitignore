@@ -11,16 +11,16 @@ examples/.ipynb_checkpoints/*
 *.egg
 .eggs
 *.egg-info
-dist
-build
-eggs
+dist/*
+build/*
+eggs/*
 parts
 var
-sdist
+sdist/*
 develop-eggs
 .installed.cfg
-lib
-lib64
+*/**/lib/*
+*/**/lib64/*
 
 # Installer logs
 pip-log.txt
