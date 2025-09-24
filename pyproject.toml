@@ -13,20 +13,20 @@ license = "BSD-3-Clause"
 license-files = ["LICENSE*"]
 keywords = ["memoize", "memoization", "Flask-Cache", "cache"]
 classifiers=[
-    "Development Status :: 4 - Beta",
-    "Natural Language :: English",
-    "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.10",
-    "Programming Language :: Python :: 3.11",
-    "Programming Language :: Python :: 3.12",
-    "Programming Language :: Python :: 3.13",
-    "Programming Language :: Python :: Implementation :: PyPy",
-    "Environment :: Console",
-    "Topic :: Software Development :: Libraries :: Python Modules",
-    "Intended Audience :: Developers",
-    "Operating System :: POSIX :: Linux",
-    "Operating System :: MacOS :: MacOS X",
-    "Operating System :: Microsoft :: Windows",
+  "Development Status :: 4 - Beta",
+  "Natural Language :: English",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Programming Language :: Python :: Implementation :: PyPy",
+  "Environment :: Console",
+  "Topic :: Software Development :: Libraries :: Python Modules",
+  "Intended Audience :: Developers",
+  "Operating System :: POSIX :: Linux",
+  "Operating System :: MacOS :: MacOS X",
+  "Operating System :: Microsoft :: Windows",
 ]
 dynamic = ["dependencies", "optional-dependencies", "version"]
 
@@ -38,6 +38,10 @@ repository = "https://github.com/reubano/mezmorize"
 download = "https://github.com/reubano/mezmorize/archive/refs/heads/master.zip"
 bugtracker = "https://github.com/reubano/mezmorize/issues"
 
+[tool.ruff.lint]
+# 1. Enable flake8-bugbear (`B`) rules, in addition to the defaults.
+select = ["E4", "E7", "E9", "F", "B"]
+
 [tool.isort]
 profile = "black"
 skip_gitignore = true
@@ -48,20 +52,17 @@ combine_as_imports = true
 
 [tool.pyright]
 exclude = [
-    "**/pycache",
-    ".cache",
-    ".ruff_cache",
-    "tmp",
-    "./build/*",
-    "./dist/*",
-    "./.tox/*"
+  "**/pycache",
+  ".cache",
+  ".ruff_cache",
+  ".tox/*",
+  "tmp",
+  "build/*",
+  "dist/*",
 ]
 
 venvPath = "../../../.virtualenvs"
 venv = "mezmorize"
-
-[tool.ruff]
-extend-include = ["manage.py"]
 
 [tool.setuptools]
 packages = ["mezmorize"]
@@ -84,7 +85,7 @@ tests = ["tests/*"]
 docs = ["docs/*"]
 
 [tool.setuptools.exclude-package-data]
-"*" = ["*.DS_Store", "*.egg-info"]
+"*" = ["*.DS_Store", "*.egg-info/*"]
 
 [build-system]
 requires = ["setuptools >= 77.0.3"]
