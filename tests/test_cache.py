@@ -7,22 +7,22 @@ tests.test_cache
 Provides unit tests.
 """
 
-import time
 import random
+import time
+
 import pytest
 
 from mezmorize import Cache, function_namespace
-from mezmorize.utils import HAS_MEMCACHE, HAS_REDIS, get_cache_config
-
 from mezmorize.backends import (
-    SimpleCache,
-    FileSystemCache,
-    RedisCache,
-    MemcachedCache,
-    SASLMemcachedCache,
-    SpreadSASLMemcachedCache,
     AVAIL_MEMCACHES,
+    FileSystemCache,
+    MemcachedCache,
+    RedisCache,
+    SASLMemcachedCache,
+    SimpleCache,
+    SpreadSASLMemcachedCache,
 )
+from mezmorize.utils import HAS_MEMCACHE, HAS_REDIS, get_cache_config
 
 BIGINT = 2**21
 BIGGERINT = 2**28

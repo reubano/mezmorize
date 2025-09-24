@@ -2,8 +2,8 @@
 # -*- coding: utf-8 -*-
 
 import random
-
 from os import environ
+
 from mezmorize import Cache
 
 if True:

@@ -8,12 +8,13 @@ mezmorize.utils
 Provides mezmorize utility functions
 """
 
-from os import getenv, path as p
-from pathlib import Path
-from subprocess import call, DEVNULL
 from copy import copy
-from pickle import DEFAULT_PROTOCOL
 from functools import wraps
+from os import getenv
+from os import path as p
+from pathlib import Path
+from pickle import DEFAULT_PROTOCOL
+from subprocess import DEVNULL, call
 from typing import Optional
 
 try:
@@ -178,10 +179,9 @@ def get_pylibmc_client(servers, timeout=None, binary=True, **kwargs):
 
 def get_pymemcache_client(servers, timeout=None, **kwargs):
     from pymemcache.client.hash import HashClient
-
     from pymemcache.serde import (
-        python_memcache_serializer,
         python_memcache_deserializer,
+        python_memcache_serializer,
     )
 
     kwargs.setdefault("serializer", python_memcache_serializer)

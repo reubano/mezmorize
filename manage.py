@@ -8,12 +8,13 @@ manage.py
 A script to manage development tasks
 """
 
-from pathlib import Path
-from subprocess import call, check_call, CalledProcessError
-from mezmorize.utils import parse_verbosity
 from os import environ
+from pathlib import Path
+from subprocess import CalledProcessError, call, check_call
 
 import click
+
+from mezmorize.utils import parse_verbosity
 
 BASEDIR = Path(__file__).parent
 # DEF_WHERE = ["app", "manage.py", "config.py"]
@@ -84,11 +85,14 @@ def lint(where=None, fix=False, strict=False, parallel=False):
 
 @manager.command()
 @click.option("-w", "--where", help="Modules to check")
-def prettify(where):
-    """Prettify code with black"""
+@click.option("-s", "--sort", help="Sort module imports", is_flag=True)
+def prettify(where, sort=False):
+    """Prettify code with ruff"""
     extra = where.split(" ") if where else []
 
     try:
+        args = ["ruff", "check", "--select", "I", "--fix"]
+        check_call(args + extra) if sort else None
         check_call(["ruff", "format"] + extra)
     except CalledProcessError as e:
         exit(e.returncode)
