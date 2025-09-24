@@ -14,24 +14,23 @@ import hashlib
 import inspect
 import uuid
 import warnings
-
-from importlib import import_module
 from functools import partial, wraps
+from importlib import import_module
 from inspect import getfullargspec
 
 from cachelib.memcached import _test_memcached_key
 
 from . import backends
 from .utils import (
-    DEF_THRESHOLD,
     DEF_DEFAULT_TIMEOUT,
+    DEF_THRESHOLD,
     ENCODING,
     decode,
     get_cache_config,
     get_cache_type,
 )
 
-__version__ = "0.29.1"
+__version__ = "0.30.0"
 __copyright__ = "Copyright 2015 Reuben Cummings"
 
 

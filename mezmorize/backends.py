@@ -10,28 +10,29 @@ Provides mezmorize storage mechanisms
 # pylint: disable=range-builtin-not-iterating,filter-builtin-not-iterating
 
 import pickle
-
-from itertools import chain
 from functools import partial
+from itertools import chain
 from operator import contains
 
 from cachelib import (
-    NullCache,
-    SimpleCache,
-    MemcachedCache as _MemcachedCache,
     FileSystemCache,
+    NullCache,
     RedisCache,
+    SimpleCache,
+)
+from cachelib import (
+    MemcachedCache as _MemcachedCache,
 )
 
 from .utils import (
-    DEF_MC_SERVERS,
-    HAS_MEMCACHE,
     AVAIL_MEMCACHES,
-    get_pylibmc_client,
-    get_pymemcache_client,
-    get_bmemcached_client,
+    DEF_MC_SERVERS,
     DEF_REDIS_HOST,
     DEF_REDIS_PORT,
+    HAS_MEMCACHE,
+    get_bmemcached_client,
+    get_pylibmc_client,
+    get_pymemcache_client,
 )
 
 try:
