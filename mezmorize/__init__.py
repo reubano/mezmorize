@@ -30,7 +30,7 @@ from .utils import (
     get_cache_type,
 )
 
-__version__ = "0.30.0"
+__version__ = "0.31.0"
 __copyright__ = "Copyright 2015 Reuben Cummings"
 
 
