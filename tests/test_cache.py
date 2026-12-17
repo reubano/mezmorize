@@ -106,8 +106,8 @@ def namespace_client():
 
 
 @pytest.fixture
-def fs_client():
-    client = CacheClient("filesystem", CACHE_DIR="/tmp")
+def fs_client(tmp_path):
+    client = CacheClient("filesystem", CACHE_DIR=str(tmp_path))
     yield client
     client.clear_cache()
 

@@ -16,6 +16,7 @@ from pathlib import Path
 from pickle import DEFAULT_PROTOCOL
 from subprocess import DEVNULL, call
 from typing import Optional
+from urllib.parse import parse_qs, urlencode, urlparse, urlunparse
 
 try:
     import pylibmc
@@ -85,6 +86,17 @@ CACHE_CONFIGS = {
     },
 }
 
+# Flask-Caching 2.5 removed the lowercase CACHE_TYPE names mezmorize's Cache uses
+FLASK_CACHING_CLASSES = {
+    "simple": "SimpleCache",
+    "null": "NullCache",
+    "redis": "RedisCache",
+    "filesystem": "FileSystemCache",
+    "memcached": "MemcachedCache",
+    "saslmemcached": "SASLMemcachedCache",
+    "spreadsaslmemcached": "SpreadSASLMemcachedCache",
+}
+
 HEROKU = getenv("HEROKU") or (getenv("DYNO") and getenv("HOME") == "/app")
 
 HEROKU_PROCESSES = {
@@ -141,7 +153,22 @@ def get_cache_type(cache=None, spread=False, cache_dir=CACHE_DIR, **kwargs):
     return cache_type
 
 
-def get_cache_config(cache_type, db=None, SELF_SIGNED_CERTS=False, **kwargs):
+def get_cache_config(
+    cache_type, db=None, SELF_SIGNED_CERTS=False, flask_caching=False, **kwargs
+):
+    """Build a cache config for mezmorize's Cache, or for Flask-Caching's
+
+    mezmorize's Cache looks its backends up by the lowercase names. Flask-Caching
+    2.5 removed those names, so `flask_caching=True` swaps in its class names.
+
+    Examples:
+        >>> get_cache_config("simple")["CACHE_TYPE"]
+        'simple'
+        >>> get_cache_config("simple", flask_caching=True)["CACHE_TYPE"]
+        'SimpleCache'
+        >>> get_cache_config("redis", flask_caching=True)["CACHE_TYPE"]
+        'RedisCache'
+    """
     config = copy(CACHE_CONFIGS[cache_type])
     redis_url = config.get("CACHE_REDIS_URL")
 
@@ -150,7 +177,13 @@ def get_cache_config(cache_type, db=None, SELF_SIGNED_CERTS=False, **kwargs):
         config["CACHE_OPTIONS"] = {"ssl_cert_reqs": None}
 
     if redis_url and SELF_SIGNED_CERTS:
-        redis_url += "?ssl_cert_reqs=none"
+        parts = urlparse(redis_url)
+        query = parse_qs(parts.query, keep_blank_values=True)
+        query["ssl_cert_reqs"] = ["none"]
+        qs = urlencode(query, doseq=True)
+        redis_url = urlunparse(
+            (parts.scheme, parts.netloc, parts.path, parts.params, qs, parts.fragment)
+        )
 
     if redis_url and db:
         config["CACHE_REDIS_URL"] = "{}/{}".format(redis_url, db)
@@ -161,6 +194,11 @@ def get_cache_config(cache_type, db=None, SELF_SIGNED_CERTS=False, **kwargs):
     options.setdefault("CACHE_THRESHOLD", DEF_THRESHOLD)
     options.setdefault("CACHE_DEFAULT_TIMEOUT", DEF_DEFAULT_TIMEOUT)
     config.update(options)
+
+    if flask_caching:
+        cache_class = FLASK_CACHING_CLASSES.get(config["CACHE_TYPE"])
+        config["CACHE_TYPE"] = cache_class or config["CACHE_TYPE"]
+
     return config
 
 
