@@ -16,6 +16,7 @@ from pathlib import Path
 from pickle import DEFAULT_PROTOCOL
 from subprocess import DEVNULL, call
 from typing import Optional
+from urllib.parse import parse_qs, urlencode, urlparse, urlunparse
 
 try:
     import pylibmc
@@ -150,7 +151,13 @@ def get_cache_config(cache_type, db=None, SELF_SIGNED_CERTS=False, **kwargs):
         config["CACHE_OPTIONS"] = {"ssl_cert_reqs": None}
 
     if redis_url and SELF_SIGNED_CERTS:
-        redis_url += "?ssl_cert_reqs=none"
+        parts = urlparse(redis_url)
+        query = parse_qs(parts.query, keep_blank_values=True)
+        query["ssl_cert_reqs"] = ["none"]
+        qs = urlencode(query, doseq=True)
+        redis_url = urlunparse(
+            (parts.scheme, parts.netloc, parts.path, parts.params, qs, parts.fragment)
+        )
 
     if redis_url and db:
         config["CACHE_REDIS_URL"] = "{}/{}".format(redis_url, db)
