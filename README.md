@@ -68,7 +68,9 @@ Install the locked dev dependencies and every extra with [uv](https://docs.astra
 
     uv sync --all-extras
 
-Then run the tests (start `redis-server` and `memcached` first to cover those backends):
+Then run the tests. Each run starts its own `redis-server` and `memcached` on free
+ports and stops them afterwards, so install both to cover those backends (their tests
+skip otherwise, or fail with `REQUIRE_BACKENDS=1` set):
 
     manage test
 

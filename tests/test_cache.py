@@ -26,6 +26,11 @@ from mezmorize.backends import (
 from mezmorize import backends, utils
 from mezmorize.utils import HAS_MEMCACHE, HAS_REDIS, get_cache_config
 
+# conftest.py starts private servers and exports their addresses; without one,
+# a server found by pgrep belongs to someone else, so skip rather than flush it
+MEMCACHE_UP = HAS_MEMCACHE and os.getenv("MEMCACHE_SERVERS")
+REDIS_UP = HAS_REDIS and os.getenv("REDIS_URL")
+
 BIGINT = 2**21
 BIGGERINT = 2**28
 
@@ -517,7 +522,7 @@ class TestFileSystemCache(TestCache):
         assert fs_client.cache.get("ȟį") == "ƕɛĺłö"
 
 
-if HAS_MEMCACHE:
+if MEMCACHE_UP:
 
     class TestMemcachedCache(TestCache):
         def test_dict_config(self, memcached_client):
@@ -549,7 +554,7 @@ if HAS_MEMCACHE:
 else:
     print("TestMemcachedCache requires Memcache")
 
-if HAS_MEMCACHE:
+if MEMCACHE_UP:
 
     class TestSASLMemcachedCache(TestCache):
         def test_dict_config(self, saslmemcached_client):
@@ -562,7 +567,7 @@ if HAS_MEMCACHE:
 else:
     print("TestSASLMemcachedCache requires Memcache")
 
-if HAS_MEMCACHE:
+if MEMCACHE_UP:
 
     class TestSpreadSASLMemcachedCache(TestCache):
         def test_dict_config(self, spreadsaslmemcached_client):
@@ -582,7 +587,7 @@ if HAS_MEMCACHE:
 else:
     print("TestSpreadSASLMemcachedCache requires Memcache")
 
-if HAS_REDIS:
+if REDIS_UP:
 
     class TestRedisCache(TestCache):
         def test_dict_config(self, redis_client):
@@ -610,6 +615,15 @@ if HAS_REDIS:
             assert rconn.db == 2
 else:
     print("TestRedisCache requires Redis")
+
+
+@pytest.mark.skipif(not REDIS_UP, reason="requires redis-server")
+def test_pgrep(monkeypatch):
+    # the process check, not the HEROKU variables conftest.py sets
+    monkeypatch.setattr(utils, "HEROKU", None)
+    assert utils.pgrep("redis")
+    assert not utils.pgrep("mezmorize-no-such-server")
+
 
 if __name__ == "__main__":
     pytest.main()

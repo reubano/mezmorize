@@ -7,6 +7,8 @@ permissions:
   contents: read
 env:
   PYTHONHASHSEED: "94967295"
+  # conftest.py starts private servers; fail rather than skip without them
+  REQUIRE_BACKENDS: "1"
 jobs:
   check:
     runs-on: ubuntu-latest
@@ -14,26 +16,19 @@ jobs:
       fail-fast: false
       matrix:
         python: ["3.10", "3.11", "3.12", "3.13", "3.14", "pypy3.12"]
-    services:
-      # the backend tests skip without these (mezmorize.utils.pgrep)
-      redis:
-        image: redis:7
-        ports:
-          - 6379:6379
-      memcached:
-        image: memcached:1.6
-        ports:
-          - 11211:11211
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           persist-credentials: false
-      - name: Install build headers
-        # pylibmc builds from source where no wheel matches
+      - name: Install servers and build headers
+        # the tests start their own redis-server and memcached; pylibmc builds
+        # from source where no wheel matches
         run: |
           sudo apt-get update
-          sudo apt-get install -y libmemcached-dev
+          sudo apt-get install -y redis-server memcached libmemcached-dev
+          redis-server --version
+          memcached -V
       - name: Install uv
         uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d  # v10.0.1
         with:

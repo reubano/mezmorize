@@ -10,7 +10,7 @@ scope_excludes = ["uv.lock"]
 # Formats the Python files in place (they're all ruff-formatted already).
 [[gate]]
 name = "prettify"
-command = "uv run --no-sync ruff format mezmorize tests examples manage.py"
+command = "uv run --no-sync ruff format mezmorize tests examples manage.py conftest.py"
 mutates = true
 
 # uv.lock matches pyproject.toml.
@@ -28,7 +28,8 @@ command = "uv run --no-sync ruff check --select S ."
 name = "audit"
 command = "uv audit --preview-features audit"
 
-# Doctests plus tests/; the redis and memcached tests skip without a local server.
+# Doctests plus tests/; conftest.py starts private redis and memcached servers
+# (their tests skip when redis-server or memcached is missing).
 [[gate]]
 name = "tests"
 command = "uv run --no-sync pytest -q -p no:warnings"

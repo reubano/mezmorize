@@ -58,6 +58,6 @@
 
 ## Report
 
-- Say which backend tests ran (whether redis and memcached were running), and
+- Say how many tests ran (174 means the backend tests ran), and
   list any pre-existing failures separately from new ones.
 - Confirm no commits were made.
