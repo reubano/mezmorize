@@ -69,9 +69,6 @@ dev = [
   "tox-uv>=1.13; python_version >= '3.11'",
 ]
 
-[project.scripts]
-manage = "manage:manager"
-
 [project.urls]
 repository = "https://github.com/reubano/mezmorize"
 download = "https://github.com/reubano/mezmorize/archive/refs/heads/master.zip"
@@ -149,7 +146,6 @@ exclude = ["./build/*", "./dist/*", "./.tox/*"]
 
 [tool.setuptools]
 packages = ["mezmorize"]
-py-modules = ["manage"]
 
 [tool.setuptools.dynamic]
 version = {attr = "mezmorize.__version__"}
