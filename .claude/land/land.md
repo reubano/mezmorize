@@ -8,14 +8,17 @@
   keep the user's version and adapt.
 - `.venv` is a symlink to `~/.virtualenvs/mezmorize`, the user's shell venv. Run
   tools as `uv run --no-sync ...` or `.venv/bin/python -m ...`. To sync, use
-  `manage upgrade` (the daily upgrade step runs it), which points uv at the
-  venv's real path; a bare `uv sync` or `uv run` goes through `.venv`, and if uv
-  rebuilds the venv there it replaces the symlink with a plain folder (fix with
-  `ln -sfn ~/.virtualenvs/mezmorize .venv`). A rebuild itself is harmless.
-- Package code (`mezmorize/`) and `manage.py` ship in the wheel and must run on
-  Python 3.10 (`requires-python >= 3.10.14`): no 3.11+ syntax or stdlib at import
-  time (`tomllib`, `datetime.UTC`, `typing.Self`, exception groups). Import
-  3.11-only modules inside dev-only functions, as `manage.gen_cap_warnings` does.
+  `.venv/bin/python manage.py upgrade` (the daily upgrade step runs it), which
+  points uv at the venv's real path; a bare `uv sync` or `uv run` goes through
+  `.venv`, and if uv rebuilds the venv there it replaces the symlink with a plain
+  folder (fix with `ln -sfn ~/.virtualenvs/mezmorize .venv`). A rebuild itself
+  is harmless.
+- Package code (`mezmorize/`) ships in the wheel and must run on Python 3.10
+  (`requires-python >= 3.10.14`): no 3.11+ syntax or stdlib at import time
+  (`tomllib`, `datetime.UTC`, `typing.Self`, exception groups). `manage.py` is
+  dev-only (not in the wheel; run it as `uv run manage.py`) but the dev venv may
+  be 3.10 too, so import 3.11-only modules inside its functions, as
+  `manage.gen_cap_warnings` does.
 - Published metadata is a public contract. Don't change `dependencies` or the
   `optional` extra (names, floors, caps) without asking the user; dev tooling
   lives in dependency groups and may change freely.
@@ -45,9 +48,9 @@
   moves, run the optional `floors` gate (`all --floors`: `tox -e floors`, the
   suite on 3.10 at `--resolution lowest-direct`).
 - tox (`[tool.tox]` in `pyproject.toml`, via tox-uv) has an env per Python
-  (`py310`–`py314`, `pypy312`) plus `lint` and `floors`; `manage test -t` runs
-  them all, `manage test -e ENV` one. Each env starts its own servers, so
-  `tox -p` is safe.
+  (`py310`–`py314`, `pypy312`) plus `lint` and `floors`; `uv run --no-sync
+  manage.py test -t` runs them all, `uv run --no-sync manage.py test -e ENV`
+  one. Each env starts its own servers, so `tox -p` is safe.
 - `mezmorize/lib/` may hold a stray, gitignored site-packages tree; pytest skips
   it through `norecursedirs`. Don't delete it without asking.
 

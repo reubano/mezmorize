@@ -72,16 +72,20 @@ Then run the tests. Each run starts its own `redis-server` and `memcached` on fr
 ports and stops them afterwards, so install both to cover those backends (their tests
 skip otherwise, or fail with `REQUIRE_BACKENDS=1` set):
 
-    manage test
+    uv run manage.py test
 
 Run every supported Python, a lint check, and the dependency floors with
 [tox](https://tox.wiki) (via tox-uv), or one env with `-e`:
 
-    manage test --tox
-    manage test -e floors
+    uv run manage.py test --tox
+    uv run manage.py test -e floors
 
-Other `manage` commands include `lint`, `prettify`, `build`, `release`, and `upgrade`
-(relock to the newest allowed versions and warn about restrictive caps).
+Other `manage.py` commands include `lint`, `prettify`, `build`, and `upgrade` (relock
+to the newest allowed versions and warn about restrictive caps).
+
+To release, bump `__version__` in `mezmorize/__init__.py`, then push a matching
+`vX.Y.Z` tag. The `Publish to PyPI` workflow builds, smoke-tests, and uploads the
+distributions with PyPI trusted publishing, which attaches attestations.
 
 Environment Variables
 ---------------------
