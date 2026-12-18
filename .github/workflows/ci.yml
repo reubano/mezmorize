@@ -1,0 +1,61 @@
+name: CI
+on:
+  push:
+  pull_request:
+    branches: [master]
+permissions:
+  contents: read
+env:
+  PYTHONHASHSEED: "94967295"
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.10", "3.11", "3.12", "3.13", "3.14", "pypy3.12"]
+    services:
+      # the backend tests skip without these (mezmorize.utils.pgrep)
+      redis:
+        image: redis:7
+        ports:
+          - 6379:6379
+      memcached:
+        image: memcached:1.6
+        ports:
+          - 11211:11211
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install build headers
+        # pylibmc builds from source where no wheel matches
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libmemcached-dev
+      - name: Install uv
+        uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d  # v10.0.1
+        with:
+          version: "0.13.15"
+          python-version: ${{ matrix.python }}
+          enable-cache: true
+      - name: Check the lock
+        run: uv lock --check
+      - name: Install dependencies
+        if: ${{ !startsWith(matrix.python, 'pypy') }}
+        run: uv sync --locked --all-extras
+      - name: Install test dependencies (PyPy)
+        # pylibmc is a C extension and twine's nh3 has no PyPy build
+        if: startsWith(matrix.python, 'pypy')
+        run: |
+          uv sync --locked --all-extras --no-default-groups --group test \
+            --no-install-package pylibmc
+      - name: Check security lint
+        if: ${{ !startsWith(matrix.python, 'pypy') }}
+        run: uv run --no-sync ruff check --select S .
+      - name: Run tests
+        run: uv run --no-sync pytest -q -p no:warnings -ra
+      - name: Audit dependencies
+        if: matrix.python == '3.14'
+        run: uv audit --preview-features audit
