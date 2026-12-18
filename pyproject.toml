@@ -63,6 +63,9 @@ dev = [
   { include-group = "release" },
   "click>=8.1.7,<9.0.0",
   "packaging>=24.0",
+  # tox runs from the dev venv and builds its own envs
+  "tox>=4.22; python_version >= '3.11'",
+  "tox-uv>=1.13; python_version >= '3.11'",
 ]
 
 [project.scripts]
@@ -143,6 +146,65 @@ docs = ["docs/*"]
 
 [tool.setuptools.exclude-package-data]
 "*" = ["*.DS_Store", "*.egg-info/*"]
+
+[tool.tox]
+requires = ["tox>=4.22", "tox-uv>=1.13"]
+env_list = ["py310", "py311", "py312", "py313", "py314", "pypy312", "lint", "floors"]
+
+[tool.tox.env_run_base]
+description = "run the test suite ({env_name})"
+runner = "uv-venv-lock-runner"
+extras = ["optional"]
+dependency_groups = ["test"]
+set_env = {PYTHONHASHSEED = "94967295"}
+# turns a missing redis-server or memcached into an error (conftest.py)
+pass_env = ["REQUIRE_BACKENDS"]
+commands = [[
+    "python", "-m", "pytest", "-q", "-p", "no:warnings",
+    {replace = "posargs", extend = true},
+]]
+
+[tool.tox.env.pypy312]
+base_python = ["pypy3.12"]
+# pylibmc is a C extension
+uv_sync_flags = ["--no-install-package", "pylibmc"]
+
+[tool.tox.env.lint]
+description = "run the security lint and format checks"
+extras = []
+dependency_groups = ["lint"]
+commands = [
+    ["python", "-m", "ruff", "check", "--select", "S", "."],
+    [
+        "python", "-m", "ruff", "format", "--check", "mezmorize", "tests", "examples",
+        "manage.py", "conftest.py"
+    ],
+]
+
+[tool.tox.env.floors]
+description = "run the test suite at the dependency floors ({env_name})"
+runner = "uv-venv-runner"
+base_python = ["python3.10"]
+skip_install = true
+dependency_groups = []
+allowlist_externals = ["uv"]
+commands_pre = [
+    [
+        "uv", "pip", "compile", "pyproject.toml", "--all-extras", "--resolution",
+        "lowest-direct", "-p", "3.10", "--no-header", "-q", "-o",
+        "{env_tmp_dir}{/}floors.txt",
+    ],
+    ["uv", "pip", "sync", "-q", "-p", "{env_python}", "{env_tmp_dir}{/}floors.txt"],
+    [
+        "uv", "pip", "install", "-q", "-p", "{env_python}", "-c",
+        "{env_tmp_dir}{/}floors.txt", "--group", "test",
+    ],
+    ["uv", "pip", "install", "-q", "-p", "{env_python}", "--no-deps", "."],
+]
+commands = [[
+    "python", "-m", "pytest", "-q", "-p", "no:warnings", "-p", "no:cacheprovider",
+    {replace = "posargs", extend = true},
+]]
 
 [build-system]
 requires = ["setuptools >= 77.0.3"]

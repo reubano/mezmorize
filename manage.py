@@ -49,7 +49,10 @@ def upload_():
     """Upload distribution files"""
     upload_dir = BASEDIR.joinpath("dist", "*")
     url = "https://upload.pypi.org/legacy/"
-    check_call(f"twine upload --repository-url {url} {upload_dir}", shell=True)
+    check_call(
+        f"{sys.executable} -m twine upload --repository-url {url} {upload_dir}",
+        shell=True,
+    )
 
 
 def build_():
@@ -86,8 +89,8 @@ def lint(where=None, fix=False, strict=False, parallel=False):
     r_args += f" {where}" if where else ""
 
     try:
-        check_call(r_args.split(" "))
-        check_call(args.split(" ")) if strict else None
+        check_call([sys.executable, "-m", *r_args.split(" ")])
+        check_call([sys.executable, "-m", *args.split(" ")]) if strict else None
     except CalledProcessError as e:
         exit(e.returncode)
 
@@ -100,9 +103,9 @@ def prettify(where, sort=False):
     extra = where.split(" ") if where else []
 
     try:
-        args = ["ruff", "check", "--select", "I", "--fix"]
+        args = [sys.executable, "-m", "ruff", "check", "--select", "I", "--fix"]
         check_call(args + extra) if sort else None
-        check_call(["ruff", "format"] + extra)
+        check_call([sys.executable, "-m", "ruff", "format", *extra])
     except CalledProcessError as e:
         exit(e.returncode)
 
@@ -212,13 +215,14 @@ def upgrade(package=(), sync=True):
 @click.option("-x", "--stop", help="Stop after first error", is_flag=True)
 @click.option("-f", "--failed", help="Run failed tests", is_flag=True)
 @click.option("-c", "--cover", help="Add coverage report", is_flag=True)
-@click.option("-t", "--tox", help="Run tox tests", is_flag=True)
 @click.option("-v", "--verbose", help="Use detailed errors", is_flag=True)
+@click.option("-t", "--tox", help="Run every tox env", is_flag=True)
+@click.option("-e", "--env", help="Run this tox env (repeatable)", multiple=True)
 @click.option(
     "-p", "--parallel", help="Run tests in parallel in multiple processes", is_flag=True
 )
 def test(source=None, where=None, stop=False, **kwargs):
-    """Run pytest, tox, and script tests"""
+    """Run pytest tests and doctests, or the tox envs"""
     opts = "-xv" if stop else "-v"
     opts += " --cov=mezmorize" if kwargs.get("cover") else ""
     opts += " --last-failed" if kwargs.get("failed") else ""
@@ -226,19 +230,19 @@ def test(source=None, where=None, stop=False, **kwargs):
     opts += " --tb=long -ra" if kwargs.get("verbose") else ""
     opts += f" {source}" if source else ""
 
+    envs = kwargs.get("env")
+
+    if kwargs.get("tox") or envs:
+        args = [sys.executable, "-m", "tox"]
+        args += ["-e", ",".join(envs)] if envs else []
+        args += ["-p"] if kwargs.get("parallel") else []
+    else:
+        args = [sys.executable, "-m", "pytest", *opts.split(" ")]
+
     try:
-        if kwargs.get("tox"):
-            check_call(["tox", "-p"] if kwargs.get("parallel") else "tox")
-        else:
-            check_call(("pytest %s" % opts).split(" "))
+        check_call(args)
     except CalledProcessError as e:
         exit(e.returncode)
-
-
-@manager.command()
-def register():
-    """Register package with PyPI"""
-    exit(call(["python", BASEDIR.joinpath("setup.py"), "register"]))
 
 
 @manager.command()
