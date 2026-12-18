@@ -8,16 +8,25 @@ manage.py
 A script to manage development tasks
 """
 
+import json
+import re
+import shutil
+import sys
+from datetime import datetime, timedelta, timezone
 from os import environ
 from pathlib import Path
 from subprocess import CalledProcessError, call, check_call
+from urllib.request import urlopen
 
 import click
 
 from mezmorize.utils import parse_verbosity
 
 BASEDIR = Path(__file__).parent
-# DEF_WHERE = ["app", "manage.py", "config.py"]
+PYPROJECT = BASEDIR / "pyproject.toml"
+PYPI_RELEASES = "https://pypi.org/pypi/{name}/json"
+UV_WINDOW = re.compile(r"(\d+)\s*(day|week)s?")
+CAP_OPERATORS = frozenset({"<", "<=", "==", "===", "~="})
 
 
 @click.group()
@@ -98,17 +107,104 @@ def prettify(where, sort=False):
         exit(e.returncode)
 
 
-@manager.command()
-def pipme():
-    """Install requirements.txt"""
-    exit(call("pip install -r requirements.txt".split(" ")))
+def _newest_release(name, cutoff):
+    """Get a package's newest final release uploaded before `cutoff`, from PyPI."""
+    from packaging.version import InvalidVersion, Version
+
+    url = PYPI_RELEASES.format(name=name)
+
+    with urlopen(url, timeout=30) as response:  # noqa: S310 (fixed https URL)
+        releases = json.load(response)["releases"]
+
+    newest = None
+
+    for text, files in releases.items():
+        try:
+            version = Version(text)
+        except InvalidVersion:
+            continue
+
+        live = [f for f in files if not f.get("yanked")]
+
+        if version.is_prerelease or not live:
+            continue
+
+        uploaded = min(datetime.fromisoformat(f["upload_time_iso_8601"]) for f in live)
+
+        if uploaded <= cutoff and (newest is None or version > newest):
+            newest = version
+
+    return newest
+
+
+def gen_cap_warnings(pyproject=PYPROJECT):
+    """Yield each cap or pin that excludes the newest release uv would accept.
+
+    Releases newer than `[tool.uv] exclude-newer` don't count, since uv skips them.
+    """
+    import tomllib  # Python 3.11+; imported here so `manage` loads on 3.10
+
+    from packaging.requirements import Requirement
+
+    config = tomllib.loads(pyproject.read_text())
+    window = config["tool"]["uv"].get("exclude-newer", "0 days")
+    count, unit = UV_WINDOW.match(window).groups()
+    cutoff = datetime.now(timezone.utc) - timedelta(**{f"{unit}s": int(count)})
+    project = config["project"]
+    extras = project.get("optional-dependencies", {}).values()
+    groups = config.get("dependency-groups", {}).values()
+    entries = project["dependencies"] + [
+        entry
+        for group in [*extras, *groups]
+        for entry in group
+        if isinstance(entry, str)
+    ]
+
+    for entry in entries:
+        requirement = Requirement(entry)
+        specifier = requirement.specifier
+        capped = any(s.operator in CAP_OPERATORS for s in specifier)
+
+        if requirement.url or not capped:
+            continue
+
+        try:
+            newest = _newest_release(requirement.name, cutoff)
+        except OSError as e:
+            yield f"couldn't check {requirement.name} on PyPI: {e}"
+            continue
+
+        if newest and newest not in specifier:
+            yield f"{requirement.name}{specifier} excludes {newest}"
 
 
 @manager.command()
-def require():
-    """Create requirements.txt"""
-    cmd = "pip freeze -l | grep -vxFf dev-requirements.txt > requirements.txt"
-    exit(call(cmd, shell=True))
+@click.option(
+    "-p", "--package", help="Upgrade only this package (repeatable)", multiple=True
+)
+@click.option("--sync/--no-sync", help="Sync the environment to the lock", default=True)
+def upgrade(package=(), sync=True):
+    """Upgrade locked dependencies to the newest versions pyproject.toml allows
+
+    Then sync the dev group and every extra into the active environment, and warn
+    about each cap or pin that keeps a dependency off its newest release.
+    """
+    uv = shutil.which("uv")
+
+    if not uv:
+        raise click.ClickException("uv not found")
+
+    upgrades = [f"--upgrade-package={name}" for name in package] or ["--upgrade"]
+    return_code = call([uv, "lock", *upgrades])
+
+    if sync and not return_code:
+        return_code = call([uv, "sync", "--active", "--locked", "--all-extras"])
+
+    if not return_code:
+        for warning in gen_cap_warnings():
+            click.echo(f"Warning: {warning}")
+
+    exit(return_code)
 
 
 @manager.command()
