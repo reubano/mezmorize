@@ -586,7 +586,7 @@ def get_cache(*args, **kwargs):
 
     Example:
         >>> from os import getenv
-        >>> from .utils import HAS_MEMCACHE, HAS_REDIS
+        >>> from .utils import AVAIL_MEMCACHES, HAS_MEMCACHE, HAS_REDIS
         >>>
         >>> cache = get_cache()
         >>> cache.set('key', 'value')
@@ -598,7 +598,7 @@ def get_cache(*args, **kwargs):
         >>>
         >>> if cache.client_name and HAS_MEMCACHE:
         ...     cache.cache_type == 'memcached'
-        ...     cache.client_name == 'pylibmc'
+        ...     cache.client_name == AVAIL_MEMCACHES[0]
         ... elif HAS_REDIS:
         ...     cache.cache_type == 'redis'
         ...     cache.client_name is None
@@ -669,7 +669,7 @@ def memoize(*args, **kwargs):
     Example:
         >>> import random
         >>> from os import getenv
-        >>> from .utils import HAS_MEMCACHE, HAS_REDIS
+        >>> from .utils import AVAIL_MEMCACHES, HAS_MEMCACHE, HAS_REDIS
         >>>
         >>> get_rand = lambda: random.random()
         >>> rand_value = get_rand()
@@ -683,7 +683,7 @@ def memoize(*args, **kwargs):
         >>>
         >>> if memoizer.client_name and HAS_MEMCACHE:
         ...     memoizer.cache_type == 'memcached'
-        ...     memoizer.client_name == 'pylibmc'
+        ...     memoizer.client_name == AVAIL_MEMCACHES[0]
         ... elif HAS_REDIS:
         ...     memoizer.cache_type == 'redis'
         ...     memoizer.client_name is None
