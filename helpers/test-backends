@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# Purpose: run mezmorize's tests with redis and memcached up, so the backend tests
+#   (gated on mezmorize.utils.pgrep) actually run, then stop both servers.
+# Inputs: optional python interpreter (default .venv/bin/python) and pytest args;
+#   needs redis-server and memcached on PATH and ports 6379/11211 free.
+# Outputs: pytest's output; exit code is pytest's.
+#   helpers/test-backends [PYTHON] [PYTEST ARGS...]  (from anywhere in the repo)
+# Origin: mezmorize session 2026-12-17 (servers started by hand 4 times to get
+#   baselines on 3.10, 3.14, PyPy 3.10, and PyPy 3.12).
+set -u
+cd "$(git rev-parse --show-toplevel)" || exit 1
+python=${1:-.venv/bin/python}
+shift || true
+tmp=$(mktemp -d)
+
+if pgrep 'redis|memcache' >/dev/null; then
+    echo "redis or memcached is already running; stop it first" >&2
+    exit 1
+fi
+
+redis-server --port 6379 --bind 127.0.0.1 --save "" --daemonize yes \
+    --pidfile "$tmp/redis.pid" --logfile "$tmp/redis.log"
+memcached -d -l 127.0.0.1 -p 11211 -P "$tmp/memcached.pid"
+trap 'for f in "$tmp"/*.pid; do kill "$(cat "$f")" 2>/dev/null; done; rm -rf "$tmp"' EXIT
+sleep 1
+
+"$python" -m pytest -q -p no:warnings -ra "$@"
