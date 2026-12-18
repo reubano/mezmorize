@@ -25,11 +25,13 @@ from cachelib import (
 )
 
 from .utils import (
-    AVAIL_MEMCACHES,
+    AVAIL_MEMCACHES,  # noqa: F401 (kept importable from here)
     DEF_MC_SERVERS,
     DEF_REDIS_HOST,
     DEF_REDIS_PORT,
-    HAS_MEMCACHE,
+    HAS_MEMCACHE,  # noqa: F401 (kept importable from here)
+    MEMCACHE_LIBS,
+    decode,
     get_bmemcached_client,
     get_pylibmc_client,
     get_pymemcache_client,
@@ -74,11 +76,11 @@ def get_mc_client(module_name, binary=True, **kwargs):
 
 class MemcachedCache(_MemcachedCache):
     def __init__(self, *args, **kwargs):
-        if not HAS_MEMCACHE:
+        if not MEMCACHE_LIBS:
             raise RuntimeError("No memcache module found.")
 
-        compat_memcaches = kwargs.pop("compat_memcaches", AVAIL_MEMCACHES)
-        avail_memcaches = set(AVAIL_MEMCACHES).intersection(compat_memcaches)
+        compat_memcaches = kwargs.pop("compat_memcaches", MEMCACHE_LIBS)
+        avail_memcaches = set(MEMCACHE_LIBS).intersection(compat_memcaches)
 
         if not avail_memcaches:
             raise RuntimeError("No compatible memcache module found.")
@@ -87,7 +89,7 @@ class MemcachedCache(_MemcachedCache):
 
         if len(avail_memcaches) == 1 or preferred_mc not in avail_memcaches:
             filterer = partial(contains, avail_memcaches)
-            preferred_mc = next(filter(filterer, AVAIL_MEMCACHES))
+            preferred_mc = next(filter(filterer, MEMCACHE_LIBS))
 
         whitelist = {"default_timeout", "key_prefix"}
         blacklist = whitelist.union(["preferred_memcache"])
@@ -98,6 +100,10 @@ class MemcachedCache(_MemcachedCache):
         super(MemcachedCache, self).__init__(servers=client, **skwargs)
         self.TooBig = client.TooBig
         self.client_name = preferred_mc
+
+    def _normalize_key(self, key):
+        # cachelib prepends a str key_prefix, so decode bytes keys first
+        return super()._normalize_key(decode(key))
 
 
 class SASLMemcachedCache(MemcachedCache):

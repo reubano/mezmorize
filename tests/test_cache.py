@@ -7,6 +7,7 @@ tests.test_cache
 Provides unit tests.
 """
 
+import os
 import random
 import time
 
@@ -22,6 +23,7 @@ from mezmorize.backends import (
     SimpleCache,
     SpreadSASLMemcachedCache,
 )
+from mezmorize import backends, utils
 from mezmorize.utils import HAS_MEMCACHE, HAS_REDIS, get_cache_config
 
 BIGINT = 2**21
@@ -54,15 +56,12 @@ def check_client_name(cache, expected):
     assert cache.cache.client_name == expected
 
 
-def check_too_big(cache, times, error=None):
-    if cache.cache.TooBig:
-        with pytest.raises(error or cache.cache.TooBig):
-            cache.set("big", "a" * times)
+def check_too_big(cache, size, error=None):
+    # random bytes, so a client that compresses values (bmemcached) can't shrink them
+    with pytest.raises(error or cache.cache.TooBig):
+        cache.set("big", os.urandom(size))
 
-        assert cache.get("big") is None
-    else:
-        cache.set("big", "a" * times)
-        assert cache.get("big") == "a" * times
+    assert cache.get("big") is None
 
 
 def check_set_delete(cache, key, value, multiplier=None):
@@ -528,6 +527,25 @@ if HAS_MEMCACHE:
 
         def test_mc_large_value(self, memcached_client):
             check_too_big(memcached_client.cache, BIGGERINT)
+
+        def test_mc_delete_bytes(self, memcached_client):
+            check_set_delete(memcached_client.cache, b"hi", b"hello")
+
+        @pytest.mark.parametrize("client_name", AVAIL_MEMCACHES)
+        def test_mc_needs_no_local_server(self, client_name, monkeypatch):
+            # a server pgrep can't see (e.g., a container) is still usable
+            monkeypatch.setattr(backends, "HAS_MEMCACHE", False)
+            monkeypatch.setattr(backends, "AVAIL_MEMCACHES", [])
+            cache = setup_func("memcached", client_name=client_name)
+            check_client_name(cache, client_name)
+            check_set_delete(cache, "hi", "hello")
+
+        def test_mc_too_big_is_catchable(self, memcached_client):
+            with pytest.raises(ValueError):
+                try:
+                    raise ValueError
+                except memcached_client.cache.cache.TooBig:
+                    pass
 else:
     print("TestMemcachedCache requires Memcache")
 
@@ -556,6 +574,10 @@ if HAS_MEMCACHE:
             check_set_delete(spreadsaslmemcached_client.cache, "big", "a", BIGINT)
             check_set_delete(spreadsaslmemcached_client.cache, "ƅıɠ", "ą", BIGINT)
             check_set_delete(spreadsaslmemcached_client.cache, b"big", b"a", BIGINT)
+            # incompressible, so every client has to spread it across keys
+            check_set_delete(
+                spreadsaslmemcached_client.cache, "rnd", os.urandom(BIGINT)
+            )
             check_too_big(spreadsaslmemcached_client.cache, BIGGERINT, ValueError)
 else:
     print("TestSpreadSASLMemcachedCache requires Memcache")
