@@ -219,7 +219,8 @@ class SpreadSASLMemcachedCache(SASLMemcachedCache):
             keys = self._genkeys(key)
             result = self.super.get_many(*keys)
             serialized = b"".join(v for v in result if v is not None)
-            value = pickle.loads(serialized) if serialized else None
+            # the cache holds chunks this backend pickled itself
+            value = pickle.loads(serialized) if serialized else None  # noqa: S301
 
         return value
 

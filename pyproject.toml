@@ -81,8 +81,29 @@ exclude-newer = "1 week"
 malware-check = true
 
 [tool.ruff.lint]
-# 1. Enable flake8-bugbear (`B`) rules, in addition to the defaults.
-select = ["E4", "E7", "E9", "F", "B"]
+select = [
+  "E4", "E7", "E9", "F",  # the ruff defaults
+  "B",  # flake8-bugbear
+  "S",  # flake8-bandit
+]
+
+[tool.ruff.lint.extend-per-file-ignores]
+# the manage CLI shells out on purpose
+"manage.py" = [
+  "S404",  # suspicious-subprocess-import
+  "S602",  # subprocess-popen-with-shell-equals-true
+  "S603",  # subprocess-without-shell-equals-true
+  "S607",  # start-process-with-partial-path
+]
+
+"tests/**/*" = [
+  "S101",  # Use of `assert` detected
+  "S311",  # suspicious-non-cryptographic-random-usage: random values to memoize
+]
+
+"examples/**/*" = [
+  "S311",  # suspicious-non-cryptographic-random-usage: random values to memoize
+]
 
 [tool.isort]
 profile = "black"
