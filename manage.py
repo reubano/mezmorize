@@ -189,8 +189,8 @@ def gen_cap_warnings(pyproject=PYPROJECT):
 def upgrade(package=(), sync=True):
     """Upgrade locked dependencies to the newest versions pyproject.toml allows
 
-    Then sync the dev group and every extra into the active environment, and warn
-    about each cap or pin that keeps a dependency off its newest release.
+    Syncs the dev group and every extra into the environment. Warns about each cap or
+    pin that keeps a dependency off its newest release.
     """
     uv = shutil.which("uv")
 
@@ -201,7 +201,10 @@ def upgrade(package=(), sync=True):
     return_code = call([uv, "lock", *upgrades])
 
     if sync and not return_code:
-        return_code = call([uv, "sync", "--active", "--locked", "--all-extras"])
+        # the real path, so a rebuild can't replace a symlinked .venv with a folder
+        env = {**environ, "VIRTUAL_ENV": str(Path(sys.prefix).resolve())}
+        args = [uv, "sync", "--active", "--locked", "--all-extras"]
+        return_code = call(args, env=env)
 
     if not return_code:
         for warning in gen_cap_warnings():

@@ -7,11 +7,11 @@
   tree. Re-read a file right before editing it, and if it changed under you,
   keep the user's version and adapt.
 - `.venv` is a symlink to `~/.virtualenvs/mezmorize`, the user's shell venv. Run
-  tools as `uv run --no-sync ...` or `.venv/bin/python -m ...`. Never run a bare
-  `uv sync` or `uv run` that could rebuild the venv: uv deletes a venv it rejects
-  through the symlink. If dependencies must change, preview with
-  `uv sync --all-extras --dry-run -v` and stop unless it says
-  "Would use project environment at: /Users/reubano/.virtualenvs/mezmorize".
+  tools as `uv run --no-sync ...` or `.venv/bin/python -m ...`. To sync, use
+  `manage upgrade` (the daily upgrade step runs it), which points uv at the
+  venv's real path; a bare `uv sync` or `uv run` goes through `.venv`, and if uv
+  rebuilds the venv there it replaces the symlink with a plain folder (fix with
+  `ln -sfn ~/.virtualenvs/mezmorize .venv`). A rebuild itself is harmless.
 - Package code (`mezmorize/`) and `manage.py` ship in the wheel and must run on
   Python 3.10 (`requires-python >= 3.10.14`): no 3.11+ syntax or stdlib at import
   time (`tomllib`, `datetime.UTC`, `typing.Self`, exception groups). Import

@@ -7,6 +7,11 @@ source = "mezmorize"
 base_branches = ["master", "origin/master"]
 scope_excludes = ["uv.lock"]
 
+# Relocks to the newest allowed releases and syncs the venv (`gates.py upgrade`,
+# once a day before the gates).
+[upgrade]
+command = ".venv/bin/python -m manage upgrade"
+
 # Formats the Python files in place (they're all ruff-formatted already).
 [[gate]]
 name = "prettify"
