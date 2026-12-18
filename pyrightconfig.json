@@ -1,9 +1,0 @@
-{
-  "venvPath": "../../../.virtualenvs",
-  "venv": "mezmorize",
-  "reportOptionalMemberAccess": false,
-  "reportOptionalCall": false,
-  "reportOptionalIterable": false,
-  "reportGeneralTypeIssues": false,
-  "reportMissingImports": "information"
-}

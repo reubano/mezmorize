@@ -128,8 +128,12 @@ exclude = [
   "dist/*",
 ]
 
-venvPath = "../../../.virtualenvs"
 venv = "mezmorize"
+reportOptionalMemberAccess = false
+reportOptionalCall = false
+reportOptionalIterable = false
+reportGeneralTypeIssues = false
+reportMissingImports = "information"
 
 [tool.pytest.ini_options]
 addopts = "--doctest-modules"
