@@ -80,8 +80,12 @@ Run every supported Python, a lint check, and the dependency floors with
     uv run manage.py test --tox
     uv run manage.py test -e floors
 
-Other `manage` commands include `lint`, `prettify`, `build`, `release`, and `upgrade`
-(relock to the newest allowed versions and warn about restrictive caps).
+Other `manage.py` commands include `lint`, `prettify`, `build`, and `upgrade` (relock
+to the newest allowed versions and warn about restrictive caps).
+
+To release, bump `__version__` in `mezmorize/__init__.py`, then push a matching
+`vX.Y.Z` tag. The `Publish to PyPI` workflow builds, smoke-tests, and uploads the
+distributions with PyPI trusted publishing, which attaches attestations.
 
 Environment Variables
 ---------------------
