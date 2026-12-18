@@ -7,6 +7,7 @@ tests.test_cache
 Provides unit tests.
 """
 
+import os
 import random
 import time
 
@@ -22,7 +23,13 @@ from mezmorize.backends import (
     SimpleCache,
     SpreadSASLMemcachedCache,
 )
+from mezmorize import backends, utils
 from mezmorize.utils import HAS_MEMCACHE, HAS_REDIS, get_cache_config
+
+# conftest.py starts private servers and exports their addresses; without one,
+# a server found by pgrep belongs to someone else, so skip rather than flush it
+MEMCACHE_UP = HAS_MEMCACHE and os.getenv("MEMCACHE_SERVERS")
+REDIS_UP = HAS_REDIS and os.getenv("REDIS_URL")
 
 BIGINT = 2**21
 BIGGERINT = 2**28
@@ -54,15 +61,12 @@ def check_client_name(cache, expected):
     assert cache.cache.client_name == expected
 
 
-def check_too_big(cache, times, error=None):
-    if cache.cache.TooBig:
-        with pytest.raises(error or cache.cache.TooBig):
-            cache.set("big", "a" * times)
+def check_too_big(cache, size, error=None):
+    # random bytes, so a client that compresses values (bmemcached) can't shrink them
+    with pytest.raises(error or cache.cache.TooBig):
+        cache.set("big", os.urandom(size))
 
-        assert cache.get("big") is None
-    else:
-        cache.set("big", "a" * times)
-        assert cache.get("big") == "a" * times
+    assert cache.get("big") is None
 
 
 def check_set_delete(cache, key, value, multiplier=None):
@@ -518,7 +522,7 @@ class TestFileSystemCache(TestCache):
         assert fs_client.cache.get("ȟį") == "ƕɛĺłö"
 
 
-if HAS_MEMCACHE:
+if MEMCACHE_UP:
 
     class TestMemcachedCache(TestCache):
         def test_dict_config(self, memcached_client):
@@ -528,10 +532,29 @@ if HAS_MEMCACHE:
 
         def test_mc_large_value(self, memcached_client):
             check_too_big(memcached_client.cache, BIGGERINT)
+
+        def test_mc_delete_bytes(self, memcached_client):
+            check_set_delete(memcached_client.cache, b"hi", b"hello")
+
+        @pytest.mark.parametrize("client_name", AVAIL_MEMCACHES)
+        def test_mc_needs_no_local_server(self, client_name, monkeypatch):
+            # a server pgrep can't see (e.g., a container) is still usable
+            monkeypatch.setattr(backends, "HAS_MEMCACHE", False)
+            monkeypatch.setattr(backends, "AVAIL_MEMCACHES", [])
+            cache = setup_func("memcached", client_name=client_name)
+            check_client_name(cache, client_name)
+            check_set_delete(cache, "hi", "hello")
+
+        def test_mc_too_big_is_catchable(self, memcached_client):
+            with pytest.raises(ValueError):
+                try:
+                    raise ValueError
+                except memcached_client.cache.cache.TooBig:
+                    pass
 else:
     print("TestMemcachedCache requires Memcache")
 
-if HAS_MEMCACHE:
+if MEMCACHE_UP:
 
     class TestSASLMemcachedCache(TestCache):
         def test_dict_config(self, saslmemcached_client):
@@ -544,7 +567,7 @@ if HAS_MEMCACHE:
 else:
     print("TestSASLMemcachedCache requires Memcache")
 
-if HAS_MEMCACHE:
+if MEMCACHE_UP:
 
     class TestSpreadSASLMemcachedCache(TestCache):
         def test_dict_config(self, spreadsaslmemcached_client):
@@ -556,11 +579,15 @@ if HAS_MEMCACHE:
             check_set_delete(spreadsaslmemcached_client.cache, "big", "a", BIGINT)
             check_set_delete(spreadsaslmemcached_client.cache, "ƅıɠ", "ą", BIGINT)
             check_set_delete(spreadsaslmemcached_client.cache, b"big", b"a", BIGINT)
+            # incompressible, so every client has to spread it across keys
+            check_set_delete(
+                spreadsaslmemcached_client.cache, "rnd", os.urandom(BIGINT)
+            )
             check_too_big(spreadsaslmemcached_client.cache, BIGGERINT, ValueError)
 else:
     print("TestSpreadSASLMemcachedCache requires Memcache")
 
-if HAS_REDIS:
+if REDIS_UP:
 
     class TestRedisCache(TestCache):
         def test_dict_config(self, redis_client):
@@ -578,16 +605,24 @@ if HAS_REDIS:
             check_set_delete(redis_client.cache, b"hi", b"hello")
 
         def test_redis_url_default_db(self, redis_client):
-            client = redis_client.cache.cache._client
-            rconn = client.connection_pool.get_connection("foo")
-            assert rconn.db == 0
+            client = redis_client.cache.cache._write_client
+            # redis-py treats a missing db as 0
+            assert (client.connection_pool.connection_kwargs.get("db") or 0) == 0
 
         def test_redis_url_custom_db(self, redis_custom_client):
-            client = redis_client.cache.cache._client
-            rconn = client.connection_pool.get_connection("foo")
-            assert rconn.db == 2
+            client = redis_custom_client.cache.cache._write_client
+            assert client.connection_pool.connection_kwargs["db"] == 2
 else:
     print("TestRedisCache requires Redis")
+
+
+@pytest.mark.skipif(not REDIS_UP, reason="requires redis-server")
+def test_pgrep(monkeypatch):
+    # the process check, not the HEROKU variables conftest.py sets
+    monkeypatch.setattr(utils, "HEROKU", None)
+    assert utils.pgrep("redis")
+    assert not utils.pgrep("mezmorize-no-such-server")
+
 
 if __name__ == "__main__":
     pytest.main()

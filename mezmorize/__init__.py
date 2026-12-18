@@ -30,7 +30,7 @@ from .utils import (
     get_cache_type,
 )
 
-__version__ = "0.32.0"
+__version__ = "0.33.0"
 __copyright__ = "Copyright 2015 Reuben Cummings"
 
 
@@ -284,7 +284,7 @@ class Cache(object):
                 keyargs, keykwargs = args, kwargs
 
             updated = "{0}{1}{2}".format(altfname, keyargs, keykwargs)
-            cache_key = hashlib.md5()
+            cache_key = hashlib.md5(usedforsecurity=False)
             cache_key.update(updated.encode(ENCODING))
             cache_key = base64.b64encode(cache_key.digest())[:16]
             cache_key = cache_key.decode(ENCODING)
@@ -586,7 +586,7 @@ def get_cache(*args, **kwargs):
 
     Example:
         >>> from os import getenv
-        >>> from .utils import HAS_MEMCACHE, HAS_REDIS
+        >>> from .utils import AVAIL_MEMCACHES, HAS_MEMCACHE, HAS_REDIS
         >>>
         >>> cache = get_cache()
         >>> cache.set('key', 'value')
@@ -598,7 +598,7 @@ def get_cache(*args, **kwargs):
         >>>
         >>> if cache.client_name and HAS_MEMCACHE:
         ...     cache.cache_type == 'memcached'
-        ...     cache.client_name == 'pylibmc'
+        ...     cache.client_name == AVAIL_MEMCACHES[0]
         ... elif HAS_REDIS:
         ...     cache.cache_type == 'redis'
         ...     cache.client_name is None
@@ -669,7 +669,7 @@ def memoize(*args, **kwargs):
     Example:
         >>> import random
         >>> from os import getenv
-        >>> from .utils import HAS_MEMCACHE, HAS_REDIS
+        >>> from .utils import AVAIL_MEMCACHES, HAS_MEMCACHE, HAS_REDIS
         >>>
         >>> get_rand = lambda: random.random()
         >>> rand_value = get_rand()
@@ -683,7 +683,7 @@ def memoize(*args, **kwargs):
         >>>
         >>> if memoizer.client_name and HAS_MEMCACHE:
         ...     memoizer.cache_type == 'memcached'
-        ...     memoizer.client_name == 'pylibmc'
+        ...     memoizer.client_name == AVAIL_MEMCACHES[0]
         ... elif HAS_REDIS:
         ...     memoizer.cache_type == 'redis'
         ...     memoizer.client_name is None

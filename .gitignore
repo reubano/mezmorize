@@ -48,3 +48,15 @@ docs/_build
 
 # VSCode
 .vscode/*
+
+# Virtualenv symlink, caches
+.venv
+.pytest_cache/
+.ruff_cache/
+
+# Claude Code: keep only the land config
+.claude/*
+!.claude/land/
+
+# Default filesystem cache (doctests without a running backend)
+mezmorize/cache/

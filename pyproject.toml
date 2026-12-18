@@ -20,6 +20,7 @@ classifiers=[
   "Programming Language :: Python :: 3.11",
   "Programming Language :: Python :: 3.12",
   "Programming Language :: Python :: 3.13",
+  "Programming Language :: Python :: 3.14",
   "Programming Language :: Python :: Implementation :: PyPy",
   "Environment :: Console",
   "Topic :: Software Development :: Libraries :: Python Modules",
@@ -28,7 +29,45 @@ classifiers=[
   "Operating System :: MacOS :: MacOS X",
   "Operating System :: Microsoft :: Windows",
 ]
-dynamic = ["dependencies", "optional-dependencies", "version"]
+dynamic = ["version"]
+
+dependencies = [
+  "werkzeug>=1.0.1",
+  "cachelib>=0.12.0",  # older RedisCache can't prefix bytes keys
+]
+
+[project.optional-dependencies]
+optional = [
+  "pylibmc>=1.5.2",
+  "python-binary-memcached>=0.30.0",  # 0.29's set_multi breaks cachelib's set_many
+  "pymemcache>=3.1.0",
+  "redis>=3.4.1",
+]
+
+[dependency-groups]
+test = [
+  "pytest>=8.4.2",
+  "pytest-cov>=7.0.0",
+  "pytest-xdist[psutil]>=3.8.0",
+]
+lint = [
+  "pylint>=2.5.0",
+  "ruff>=0.13.1",
+]
+release = [
+  "build>=1.3.0",
+  "twine>=3.1.1",
+]
+dev = [
+  { include-group = "test" },
+  { include-group = "lint" },
+  { include-group = "release" },
+  "click>=8.1.7",
+  "packaging>=24.0",
+  # tox runs from the dev venv and builds its own envs
+  "tox>=4.22; python_version >= '3.11'",
+  "tox-uv>=1.13; python_version >= '3.11'",
+]
 
 [project.scripts]
 manage = "manage:manager"
@@ -38,9 +77,37 @@ repository = "https://github.com/reubano/mezmorize"
 download = "https://github.com/reubano/mezmorize/archive/refs/heads/master.zip"
 bugtracker = "https://github.com/reubano/mezmorize/issues"
 
+[tool.uv]
+# Exclude releases newer than a week old.
+exclude-newer = "1 week"
+
+[tool.uv.audit]
+malware-check = true
+
 [tool.ruff.lint]
-# 1. Enable flake8-bugbear (`B`) rules, in addition to the defaults.
-select = ["E4", "E7", "E9", "F", "B"]
+select = [
+  "E4", "E7", "E9", "F",  # the ruff defaults
+  "B",  # flake8-bugbear
+  "S",  # flake8-bandit
+]
+
+[tool.ruff.lint.extend-per-file-ignores]
+# the manage CLI shells out on purpose
+"manage.py" = [
+  "S404",  # suspicious-subprocess-import
+  "S602",  # subprocess-popen-with-shell-equals-true
+  "S603",  # subprocess-without-shell-equals-true
+  "S607",  # start-process-with-partial-path
+]
+
+"tests/**/*" = [
+  "S101",  # Use of `assert` detected
+  "S311",  # suspicious-non-cryptographic-random-usage: random values to memoize
+]
+
+"examples/**/*" = [
+  "S311",  # suspicious-non-cryptographic-random-usage: random values to memoize
+]
 
 [tool.isort]
 profile = "black"
@@ -61,8 +128,24 @@ exclude = [
   "dist/*",
 ]
 
-venvPath = "../../../.virtualenvs"
 venv = "mezmorize"
+reportOptionalMemberAccess = false
+reportOptionalCall = false
+reportOptionalIterable = false
+reportGeneralTypeIssues = false
+reportMissingImports = "information"
+
+[tool.pytest.ini_options]
+addopts = "--doctest-modules"
+# a stray gitignored site-packages tree may sit in mezmorize/lib
+norecursedirs = ["lib", ".*", "build", "dist", "*.egg-info"]
+testpaths = ["mezmorize", "tests"]
+
+[tool.flake8]
+ignore = ["W191", "E126", "E128", "E122", "E731", "F403"]
+max-complexity = 10
+max-line-length = 88
+exclude = ["./build/*", "./dist/*", "./.tox/*"]
 
 [tool.setuptools]
 packages = ["mezmorize"]
@@ -70,14 +153,8 @@ py-modules = ["manage"]
 
 [tool.setuptools.dynamic]
 version = {attr = "mezmorize.__version__"}
-dependencies = {file = ["requirements.txt"]}
-
-[tool.setuptools.dynamic.optional-dependencies]
-dev = {file = ["dev-requirements.txt"]}
-optional = {file = ["optional-requirements.txt"]}
 
 [tool.setuptools.package-data]
-"*" = ["*requirements.txt"]
 data = ["data/*"]
 examples = ["examples/*"]
 helpers = ["helpers/*"]
@@ -86,6 +163,65 @@ docs = ["docs/*"]
 
 [tool.setuptools.exclude-package-data]
 "*" = ["*.DS_Store", "*.egg-info/*"]
+
+[tool.tox]
+requires = ["tox>=4.22", "tox-uv>=1.13"]
+env_list = ["py310", "py311", "py312", "py313", "py314", "pypy312", "lint", "floors"]
+
+[tool.tox.env_run_base]
+description = "run the test suite ({env_name})"
+runner = "uv-venv-lock-runner"
+extras = ["optional"]
+dependency_groups = ["test"]
+set_env = {PYTHONHASHSEED = "94967295"}
+# turns a missing redis-server or memcached into an error (conftest.py)
+pass_env = ["REQUIRE_BACKENDS"]
+commands = [[
+    "python", "-m", "pytest", "-q", "-p", "no:warnings",
+    {replace = "posargs", extend = true},
+]]
+
+[tool.tox.env.pypy312]
+base_python = ["pypy3.12"]
+# pylibmc is a C extension
+uv_sync_flags = ["--no-install-package", "pylibmc"]
+
+[tool.tox.env.lint]
+description = "run the security lint and format checks"
+extras = []
+dependency_groups = ["lint"]
+commands = [
+    ["python", "-m", "ruff", "check", "--select", "S", "."],
+    [
+        "python", "-m", "ruff", "format", "--check", "mezmorize", "tests", "examples",
+        "manage.py", "conftest.py"
+    ],
+]
+
+[tool.tox.env.floors]
+description = "run the test suite at the dependency floors ({env_name})"
+runner = "uv-venv-runner"
+base_python = ["python3.10"]
+skip_install = true
+dependency_groups = []
+allowlist_externals = ["uv"]
+commands_pre = [
+    [
+        "uv", "pip", "compile", "pyproject.toml", "--all-extras", "--resolution",
+        "lowest-direct", "-p", "3.10", "--no-header", "-q", "-o",
+        "{env_tmp_dir}{/}floors.txt",
+    ],
+    ["uv", "pip", "sync", "-q", "-p", "{env_python}", "{env_tmp_dir}{/}floors.txt"],
+    [
+        "uv", "pip", "install", "-q", "-p", "{env_python}", "-c",
+        "{env_tmp_dir}{/}floors.txt", "--group", "test",
+    ],
+    ["uv", "pip", "install", "-q", "-p", "{env_python}", "--no-deps", "."],
+]
+commands = [[
+    "python", "-m", "pytest", "-q", "-p", "no:warnings", "-p", "no:cacheprovider",
+    {replace = "posargs", extend = true},
+]]
 
 [build-system]
 requires = ["setuptools >= 77.0.3"]

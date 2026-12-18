@@ -1,0 +1,62 @@
+# Gates for `/land` (`~/.claude/skills/land/gates.py`); see
+# `~/.claude/skills/land/land.example.toml` for every key. Project rules are in
+# land.md next to this file.
+
+lock = "mezmorize-gate.lock"
+source = "mezmorize"
+base_branches = ["master", "origin/master"]
+scope_excludes = ["uv.lock"]
+
+# Relocks to the newest allowed releases and syncs the venv (`gates.py upgrade`,
+# once a day before the gates).
+[upgrade]
+command = ".venv/bin/python -m manage upgrade"
+
+# Formats the Python files in place (they're all ruff-formatted already).
+[[gate]]
+name = "prettify"
+command = "uv run --no-sync ruff format mezmorize tests examples manage.py conftest.py"
+mutates = true
+
+# uv.lock matches pyproject.toml.
+[[gate]]
+name = "lock"
+command = "uv lock --check"
+
+# flake8-bandit rules only; the full `ruff check` still has older bugbear errors.
+[[gate]]
+name = "bandit"
+command = "uv run --no-sync ruff check --select S ."
+
+# Known vulnerabilities and malware in the locked dependencies.
+[[gate]]
+name = "audit"
+command = "uv audit --preview-features audit"
+
+# Doctests plus tests/; conftest.py starts private redis and memcached servers
+# (their tests skip when redis-server or memcached is missing).
+[[gate]]
+name = "tests"
+command = "uv run --no-sync pytest -q -p no:warnings"
+lock = true
+
+# The suite on 3.10 at the dependency floors (lowest-direct resolution).
+[[gate]]
+name = "floors"
+command = "uv run --no-sync tox -e floors"
+optional = true
+lock = true
+
+# Rehearsal checks for rehearse_plan.py, run in each commit's extracted tree with
+# `python` from the active venv.
+[rehearse]
+tests = "python -m pytest -q -p no:warnings"
+gate = "tests"
+
+[[rehearse.build]]
+label = "undefined names"
+command = "python -m ruff check --isolated --select F821,F822,F823 mezmorize manage.py"
+
+[[rehearse.build]]
+label = "import"
+command = "python -c 'import mezmorize, manage'"

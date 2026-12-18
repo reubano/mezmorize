@@ -55,8 +55,8 @@ ALL_MEMCACHES = (
 )
 
 DEF_MC_SERVERS = "{}:{}".format(DEF_MC_HOST, DEF_MC_PORT)
-MC_SERVERS = getenv("MEMCACHIER_SERVERS") or getenv("MEMCACHEDCLOUD_SERVERS")
-MC_SERVERS = MC_SERVERS or getenv("MEMCACHE_SERVERS") or DEF_MC_SERVERS
+_MC_SERVERS = getenv("MEMCACHIER_SERVERS") or getenv("MEMCACHEDCLOUD_SERVERS")
+MC_SERVERS = _MC_SERVERS or getenv("MEMCACHE_SERVERS") or DEF_MC_SERVERS
 MC_USERNAME = getenv("MEMCACHIER_USERNAME") or getenv("MEMCACHEDCLOUD_USERNAME")
 MC_PASSWORD = getenv("MEMCACHIER_PASSWORD") or getenv("MEMCACHEDCLOUD_PASSWORD")
 
@@ -109,11 +109,15 @@ HEROKU_PROCESSES = {
 def pgrep(process):
     envs = HEROKU_PROCESSES.get(process, [])
     any_env = HEROKU and any(map(getenv, envs))
-    return any_env or call(["pgrep", process], stdout=DEVNULL) == 0
+    return any_env or call(["pgrep", process], stdout=DEVNULL) == 0  # noqa: S603, S607
 
 
-HAS_MEMCACHE = (pylibmc or pymemcache or bmemcached) and pgrep("memcache")
-AVAIL_MEMCACHES = [k for k, v in ALL_MEMCACHES if HAS_MEMCACHE and v]
+# the installed clients
+MEMCACHE_LIBS = [k for k, v in ALL_MEMCACHES if v]
+
+# a client plus a local (or Heroku) server: what picks the default cache type
+HAS_MEMCACHE = bool(MEMCACHE_LIBS) and pgrep("memcache")
+AVAIL_MEMCACHES = MEMCACHE_LIBS if HAS_MEMCACHE else []
 HAS_REDIS = redis and pgrep("redis")
 
 
@@ -222,6 +226,7 @@ def get_pylibmc_client(servers, timeout=None, binary=True, **kwargs):
 
 def get_pymemcache_client(servers, timeout=None, **kwargs):
     from pymemcache.client.hash import HashClient
+    from pymemcache.exceptions import MemcacheServerError
     from pymemcache.serde import (
         python_memcache_deserializer,
         python_memcache_serializer,
@@ -230,6 +235,9 @@ def get_pymemcache_client(servers, timeout=None, **kwargs):
     kwargs.setdefault("serializer", python_memcache_serializer)
     kwargs.setdefault("deserializer", python_memcache_deserializer)
 
+    # wait for replies, or the server can't report a value as too large
+    kwargs.setdefault("default_noreply", False)
+
     if timeout:
         kwargs["timeout"] = timeout
 
@@ -237,24 +245,20 @@ def get_pymemcache_client(servers, timeout=None, **kwargs):
     _servers = [(host, int(port)) for host, port in split]
     client = HashClient(_servers, **kwargs)
 
-    try:
-        client.TooBig = ConnectionResetError
-    except NameError:
-        import socket
-
-        client.TooBig = socket.error
-
+    # memcached 1.6 replies "object too large" and 1.5 resets the connection mid-send
+    client.TooBig = (MemcacheServerError, ConnectionResetError)
     return client
 
 
 def get_bmemcached_client(servers, timeout=None, **kwargs):
     from bmemcached import Client
+    from bmemcached.exceptions import MemcachedException
 
     if timeout:
         kwargs["socket_timeout"] = timeout
 
     client = Client(servers, **kwargs)
-    client.TooBig = None
+    client.TooBig = MemcachedException
     return client
 
 

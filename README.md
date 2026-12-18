@@ -1,7 +1,7 @@
 mezmorize
 =========
 
-[![travis](https://travis-ci.org/reubano/mezmorize.svg?branch=master)](https://travis-ci.org/reubano/mezmorize)
+[![CI](https://github.com/reubano/mezmorize/actions/workflows/ci.yml/badge.svg)](https://github.com/reubano/mezmorize/actions/workflows/ci.yml)
 <!-- [![Coverage Status](https://coveralls.io/repos/reubano/mezmorize/badge.png)](https://coveralls.io/r/reubano/mezmorize) -->
 [![versions](https://img.shields.io/pypi/pyversions/mezmorize.svg)](https://pypi.python.org/pypi/mezmorize)
 [![pypi](https://img.shields.io/pypi/v/mezmorize.svg)](https://pypi.python.org/pypi/mezmorize)
@@ -59,7 +59,29 @@ or [Flask-Caching v1.8.0](https://github.com/sh4nks/flask-caching) and the curre
 Python versions
 -----
 
-Starting with version 0.26.0, mezmorize dropped Python 2 support. The library is tested against Python 3.11, 3.12, 3.13, and PyPy 3.10.
+Starting with version 0.26.0, mezmorize dropped Python 2 support. The library is tested against Python 3.10 through 3.14, and PyPy 3.12.
+
+Development
+-----------
+
+Install the locked dev dependencies and every extra with [uv](https://docs.astral.sh/uv/):
+
+    uv sync --all-extras
+
+Then run the tests. Each run starts its own `redis-server` and `memcached` on free
+ports and stops them afterwards, so install both to cover those backends (their tests
+skip otherwise, or fail with `REQUIRE_BACKENDS=1` set):
+
+    manage test
+
+Run every supported Python, a lint check, and the dependency floors with
+[tox](https://tox.wiki) (via tox-uv), or one env with `-e`:
+
+    manage test --tox
+    manage test -e floors
+
+Other `manage` commands include `lint`, `prettify`, `build`, `release`, and `upgrade`
+(relock to the newest allowed versions and warn about restrictive caps).
 
 Environment Variables
 ---------------------
