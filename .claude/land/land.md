@@ -31,17 +31,23 @@
   tests and examples). The full `ruff check` has 8 older bugbear (`B`) errors;
   don't fix them as part of an unrelated change.
 - `audit` covers every locked dependency, dev groups included. Fix a finding by
-  raising a dev-group cap or dropping the dependency; for the runtime
-  dependencies or the `optional` extra, ask the user first.
-- `tests` runs doctests in `mezmorize/` plus `tests/` (54 tests without servers).
-  The redis and memcached tests only run when `redis-server` and `memcached`
-  are running locally (`mezmorize.utils.pgrep`); `helpers/test-backends
-  [PYTHON]` starts both, runs the suite (about 70s), and stops them. It isn't a
-  gate while the failures below remain. With them running, these fail
-  at HEAD too: the `test_mc_large_value` tests, `test_dict_config[pymemcache]`,
-  and (on 3.10/PyPy) `test_redis_url_*`. Report them as pre-existing, not as
-  regressions. On Python 3.12+, redis 3.x can't import, so the redis tests don't
-  run there at all.
+  upgrading, raising a floor, or (for a dev tool) a `python_version` marker, as
+  the tox entries have; for the runtime dependencies or the `optional` extra,
+  ask the user first.
+- `tests` runs doctests in `mezmorize/` plus `tests/` (174 tests, about 2
+  minutes; `pytest -n 4` takes about 30 seconds). The root `conftest.py` starts
+  private `redis-server` and `memcached` processes on free ports before
+  collection and stops them afterwards; without a binary, that backend's tests
+  skip (54 tests run with neither). Report the count: a run that silently lost
+  the backend tests still passes.
+- Dependencies have floors but no upper caps; don't add one unless a release
+  is shown to break, and say which. When a floor changes or a cache dependency
+  moves, run the optional `floors` gate (`all --floors`: `tox -e floors`, the
+  suite on 3.10 at `--resolution lowest-direct`).
+- tox (`[tool.tox]` in `pyproject.toml`, via tox-uv) has an env per Python
+  (`py310`–`py314`, `pypy312`) plus `lint` and `floors`; `manage test -t` runs
+  them all, `manage test -e ENV` one. Each env starts its own servers, so
+  `tox -p` is safe.
 - `mezmorize/lib/` may hold a stray, gitignored site-packages tree; pytest skips
   it through `norecursedirs`. Don't delete it without asking.
 

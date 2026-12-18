@@ -605,14 +605,13 @@ if REDIS_UP:
             check_set_delete(redis_client.cache, b"hi", b"hello")
 
         def test_redis_url_default_db(self, redis_client):
-            client = redis_client.cache.cache._client
-            rconn = client.connection_pool.get_connection("foo")
-            assert rconn.db == 0
+            client = redis_client.cache.cache._write_client
+            # redis-py treats a missing db as 0
+            assert (client.connection_pool.connection_kwargs.get("db") or 0) == 0
 
         def test_redis_url_custom_db(self, redis_custom_client):
-            client = redis_client.cache.cache._client
-            rconn = client.connection_pool.get_connection("foo")
-            assert rconn.db == 2
+            client = redis_custom_client.cache.cache._write_client
+            assert client.connection_pool.connection_kwargs["db"] == 2
 else:
     print("TestRedisCache requires Redis")
 

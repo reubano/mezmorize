@@ -35,6 +35,13 @@ name = "tests"
 command = "uv run --no-sync pytest -q -p no:warnings"
 lock = true
 
+# The suite on 3.10 at the dependency floors (lowest-direct resolution).
+[[gate]]
+name = "floors"
+command = "uv run --no-sync tox -e floors"
+optional = true
+lock = true
+
 # Rehearsal checks for rehearse_plan.py, run in each commit's extracted tree with
 # `python` from the active venv.
 [rehearse]
